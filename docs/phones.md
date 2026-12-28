@@ -30,7 +30,7 @@ Androi reads the RAM as the phone's marketing size: a "4 GB" phone shows about 3
 | Kind | Examples | Mode |
 | --- | --- | --- |
 | ARMv8.2+ with LSE and PAC | Snapdragon 8 Elite, 8 Gen 1–3, 8s Gen 3–4, 7+ Gen 2–3, 7 Gen 1–3; Dimensity 9000, 9200 | Native |
-| ARMv8.2+ with LSE, no PAC | Snapdragon 888, 865, 855, 845, 778G, 750G, 730, 695, 480; Helio G85, G90T, G99; Dimensity 700, 1080, 8100 | Native; PAC instructions are rewritten |
+| ARMv8.2+ with LSE, no PAC | Snapdragon 888, 865, 855, 845, 778G, 750G, 730, 695, 480; Exynos 990, 2100; Helio G85, G90T, G99; Dimensity 700, 1080, 8100 | Native; PAC instructions are rewritten |
 | ARMv8.0, no LSE | Snapdragon 680, 665, 662, 460; Helio G35, G37 | **Cannot run iOS yet**: its atomics are missing |
 
 The iPhone XR firmware is built for the Apple A12 (arm64e). It uses LSE atomics and pointer
@@ -53,6 +53,7 @@ itself reads the CPU features from `AT_HWCAP`, so an unknown chip is still check
 | Poco F5 | Snapdragon 7+ Gen 2 | 8 GB | Native, all green |
 | Redmi Note 12 | Snapdragon 685/680 | 4–8 GB | Cannot run iOS yet |
 | Poco F1 | Snapdragon 845 | 6 GB | Native |
+| Galaxy S20 / Note20 (Exynos) | Exynos 990, Mali-G77 MP11 | 8-12 GB | Native, no PAC; GPU not tested (see below) |
 
 The Poco F7 is a full test result: iOS runs there at about 120 fps. On the Oppo Reno 14 F it reaches the Home Screen, with
 up to 40 fps and drops to about 10. On the Poco F5 the check is green, the preparation took
@@ -63,3 +64,9 @@ up to 40 fps and drops to about 10. On the Poco F5 the check is green, the prepa
 - 32-bit phones and 32-bit-only Android (`armeabi-v7a`).
 - x86 and x86_64 phones, tablets and emulators.
 - Phones with 2 or 3 GB of RAM.
+
+## Exynos 990 (Galaxy S20, S20+, S20 Ultra, Note20, Note20 Ultra)
+
+- CPU: 2x Samsung M5 + 2x Cortex-A76 + 4x Cortex-A55 (ARMv8.2): LSE yes, PAC no. The device check passes it (`ANDROI_FAKE_DEVICE=e990` shows it on a desktop).
+- Kernel: Samsung ships Linux 4.19 for these phones, which is the minimum without PAC.
+- GPU: Mali-G77 MP11 (Valhall). Samsung's own driver reports Vulkan 1.1 or 1.2, so Androi is expected to reach it through the Vulkan 1.3 adapter (`--adapt`) or PanVK, in the order Auto already tries. **Not tested on a real phone.** If the picture is black or slow, set GPU Driver to the system driver, then share `gpu-host.log` in an issue.

@@ -32,7 +32,7 @@ pub struct Info {
 pub const NEED_FREE_GIB: f32 = 50.0;
 
 pub fn read(gpu: &str, vulkan: bool) -> Info {
-    // Fake phones for screenshots on the desktop: ANDROI_FAKE_DEVICE=sd680|sd8g2|old.
+    // Fake phones for screenshots on the desktop: ANDROI_FAKE_DEVICE=sd680|sd8g2|e990|old.
     if let Ok(f) = std::env::var("ANDROI_FAKE_DEVICE") { return fake(&f); }
     let cpu = std::fs::read_to_string("/proc/cpuinfo").unwrap_or_default();
     let features = cpu.lines().find(|l| l.starts_with("Features")).unwrap_or("");
@@ -74,6 +74,8 @@ pub fn process_limit() -> bool { false }
 fn fake(kind: &str) -> Info {
     match kind {
         "old" => Info { arm64: true, lse: false, pac: false, kernel: (4, 9), pac_keys: false, chip: "Snapdragon 450".into(), ram_gib: 2.7, free_gib: 21.0, gpu: "Adreno 506".into(), vulkan: false, limit: false },
+        // Exynos 990 (Galaxy S20/Note20, Android 10-13, Linux 4.19): ARMv8.2 so LSE, but no PAC. Mali-G77 uses PanVK.
+        "e990" => Info { arm64: true, lse: true, pac: false, kernel: (4, 19), pac_keys: false, chip: "Exynos 990".into(), ram_gib: 7.4, free_gib: 96.0, gpu: "Mali-G77 MP11".into(), vulkan: true, limit: true },
         "sd8g2" => Info { arm64: true, lse: true, pac: true, kernel: (5, 15), pac_keys: true, chip: "Snapdragon 8 Gen 2".into(), ram_gib: 11.2, free_gib: 182.0, gpu: "Adreno 740".into(), vulkan: true, limit: false },
         _ => Info { arm64: true, lse: false, pac: false, kernel: (5, 4), pac_keys: false, chip: "Snapdragon 680".into(), ram_gib: 5.6, free_gib: 74.0, gpu: "Adreno 610".into(), vulkan: true, limit: true },
     }
@@ -119,6 +121,9 @@ pub fn chip_name(model: &str) -> Option<&'static str> {
         ("MT6789", "Helio G99"), ("MT6785", "Helio G90T"), ("MT6769", "Helio G85"), ("MT6768", "Helio G85"),
         ("MT6765", "Helio G35"), ("MT6833", "Dimensity 700"), ("MT6877", "Dimensity 1080"),
         ("MT6895", "Dimensity 8100"), ("MT6983", "Dimensity 9000"), ("MT6985", "Dimensity 9200"),
+        // Samsung Exynos. S5E9830 is the Exynos 990 (2x M5 + 2x Cortex-A76 + 4x A55, Mali-G77 MP11).
+        ("S5E9830", "Exynos 990"), ("S5E9925", "Exynos 2200"), ("S5E9945", "Exynos 2400"),
+        ("S5E9840", "Exynos 2100"), ("EXYNOS990", "Exynos 990"), ("EXYNOS2100", "Exynos 2100"),
     ];
     let m = model.trim().to_ascii_uppercase();
     NAMES.iter().find(|(k, _)| m.starts_with(k)).map(|(_, v)| *v)
@@ -226,6 +231,8 @@ mod tests {
         assert_eq!(ram_class(2.7), 3);
         assert_eq!(fake("old").verdict(), Level::Fail);
         assert_eq!(fake("sd680").verdict(), Level::Fail);
+        assert_ne!(fake("e990").verdict(), Level::Fail);
+        assert_eq!(chip_name("s5e9830"), Some("Exynos 990"));
         assert_eq!(fake("sd8g2").verdict(), Level::Ok);
         assert_eq!(chip_name("SM8735"), Some("Snapdragon 8s Gen 4"));
         let mut i = fake("sd8g2");
