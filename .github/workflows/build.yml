@@ -89,7 +89,7 @@ jobs:
           path: |
             androgpu/reims/build/gpu/host
             androgpu/reims/build/gpu/driver
-          key: gpu-host-d3-${{ hashFiles('androgpu/reims/gpu/**', 'androgpu/reims/scripts/*', 'androgpu/reims/kernel/*') }}
+          key: gpu-host-d4-${{ hashFiles('androgpu/reims/gpu/**', 'androgpu/reims/scripts/*', 'androgpu/reims/kernel/*') }}
       - name: GPU host into the app
         run: |
           H=androgpu/reims/build/gpu/host
@@ -167,7 +167,7 @@ jobs:
           path: |
             androgpu/reims/build/gpu/host
             androgpu/reims/build/gpu/driver
-          key: gpu-host-d3-${{ hashFiles('androgpu/reims/gpu/**', 'androgpu/reims/scripts/*', 'androgpu/reims/kernel/*') }}
+          key: gpu-host-d4-${{ hashFiles('androgpu/reims/gpu/**', 'androgpu/reims/scripts/*', 'androgpu/reims/kernel/*') }}
       - name: GPU host (reims-vgpu, metal2vulkan, gpu-host)
         if: steps.gpuhost.outputs.cache-hit != 'true'
         run: |
@@ -184,8 +184,12 @@ jobs:
           python3 -m pip install --user --break-system-packages meson mako packaging pyyaml
           # PanVK (ARM Mali on kbase, e.g. Exynos 990's Mali-G77): its host tools need clang, LLVM, libclc and the
           # SPIR-V LLVM translator of one major version. A PanVK failure keeps Turnip and the shim (PANVK=none).
-          sudo apt-get install -y -q clang-18 llvm-18-dev libclc-18-dev libclang-18-dev llvm-spirv-18 libllvmspirvlib-18-dev spirv-tools pkg-config || echo "PanVK toolchain not installed"
-          export PATH="$HOME/.local/bin:$PATH"
+          # Mesa's PanVK wants LLVMSPIRVLib >= 22.1 (Ubuntu's apt has 18): LLVM 22 from apt.llvm.org.
+          (wget -qO /tmp/llvm.sh https://apt.llvm.org/llvm.sh && chmod +x /tmp/llvm.sh && sudo /tmp/llvm.sh 22 \
+            && sudo apt-get install -y -q clang-22 llvm-22-dev libclc-22-dev libclang-22-dev libllvmspirvlib-22-dev llvm-spirv-22 spirv-tools pkg-config) \
+            || echo "PanVK toolchain not installed"
+          export PATH="/usr/lib/llvm-22/bin:$HOME/.local/bin:$PATH"
+          export PKG_CONFIG_PATH="/usr/lib/llvm-22/lib/pkgconfig:/usr/lib/x86_64-linux-gnu/pkgconfig:${PKG_CONFIG_PATH:-}"
           (androgpu/reims/scripts/gpu-sources.sh mesa panvk && androgpu/reims/scripts/build-gpu.sh driver) \
             || (androgpu/reims/scripts/gpu-sources.sh mesa && PANVK=none androgpu/reims/scripts/build-gpu.sh driver) \
             || androgpu/reims/scripts/build-gpu.sh shim || echo "driver loader failed: the app uses the phone's driver only"
