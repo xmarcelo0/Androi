@@ -89,7 +89,7 @@ jobs:
           path: |
             androgpu/reims/build/gpu/host
             androgpu/reims/build/gpu/driver
-          key: gpu-host-d2-${{ hashFiles('androgpu/reims/gpu/**', 'androgpu/reims/scripts/*', 'androgpu/reims/kernel/*') }}
+          key: gpu-host-d3-${{ hashFiles('androgpu/reims/gpu/**', 'androgpu/reims/scripts/*', 'androgpu/reims/kernel/*') }}
       - name: GPU host into the app
         run: |
           H=androgpu/reims/build/gpu/host
@@ -167,7 +167,7 @@ jobs:
           path: |
             androgpu/reims/build/gpu/host
             androgpu/reims/build/gpu/driver
-          key: gpu-host-d2-${{ hashFiles('androgpu/reims/gpu/**', 'androgpu/reims/scripts/*', 'androgpu/reims/kernel/*') }}
+          key: gpu-host-d3-${{ hashFiles('androgpu/reims/gpu/**', 'androgpu/reims/scripts/*', 'androgpu/reims/kernel/*') }}
       - name: GPU host (reims-vgpu, metal2vulkan, gpu-host)
         if: steps.gpuhost.outputs.cache-hit != 'true'
         run: |
@@ -182,7 +182,12 @@ jobs:
           # As iDroid's apk.yml; a Turnip failure keeps the loader alone (Imported mode still works).
           sudo apt-get install -y -q bison flex glslang-tools
           python3 -m pip install --user --break-system-packages meson mako packaging pyyaml
-          (androgpu/reims/scripts/gpu-sources.sh mesa && PATH="$HOME/.local/bin:$PATH" androgpu/reims/scripts/build-gpu.sh driver) \
+          # PanVK (ARM Mali on kbase, e.g. Exynos 990's Mali-G77): its host tools need clang, LLVM, libclc and the
+          # SPIR-V LLVM translator of one major version. A PanVK failure keeps Turnip and the shim (PANVK=none).
+          sudo apt-get install -y -q clang-18 llvm-18-dev libclc-18-dev libclang-18-dev llvm-spirv-18 libllvmspirvlib-18-dev spirv-tools pkg-config || echo "PanVK toolchain not installed"
+          export PATH="$HOME/.local/bin:$PATH"
+          (androgpu/reims/scripts/gpu-sources.sh mesa panvk && androgpu/reims/scripts/build-gpu.sh driver) \
+            || (androgpu/reims/scripts/gpu-sources.sh mesa && PANVK=none androgpu/reims/scripts/build-gpu.sh driver) \
             || androgpu/reims/scripts/build-gpu.sh shim || echo "driver loader failed: the app uses the phone's driver only"
           ls -la androgpu/reims/build/gpu/driver || true
 
