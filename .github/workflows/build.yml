@@ -89,7 +89,7 @@ jobs:
           path: |
             androgpu/reims/build/gpu/host
             androgpu/reims/build/gpu/driver
-          key: gpu-host-d4-${{ hashFiles('androgpu/reims/gpu/**', 'androgpu/reims/scripts/*', 'androgpu/reims/kernel/*') }}
+          key: gpu-host-d5-${{ hashFiles('androgpu/reims/gpu/**', 'androgpu/reims/scripts/*', 'androgpu/reims/kernel/*') }}
       - name: GPU host into the app
         run: |
           H=androgpu/reims/build/gpu/host
@@ -167,7 +167,7 @@ jobs:
           path: |
             androgpu/reims/build/gpu/host
             androgpu/reims/build/gpu/driver
-          key: gpu-host-d4-${{ hashFiles('androgpu/reims/gpu/**', 'androgpu/reims/scripts/*', 'androgpu/reims/kernel/*') }}
+          key: gpu-host-d5-${{ hashFiles('androgpu/reims/gpu/**', 'androgpu/reims/scripts/*', 'androgpu/reims/kernel/*') }}
       - name: GPU host (reims-vgpu, metal2vulkan, gpu-host)
         if: steps.gpuhost.outputs.cache-hit != 'true'
         run: |
@@ -189,7 +189,8 @@ jobs:
             && sudo apt-get install -y -q clang-22 llvm-22-dev libclc-22-dev libclang-22-dev libllvmspirvlib-22-dev llvm-spirv-22 spirv-tools pkg-config) \
             || echo "PanVK toolchain not installed"
           export PATH="/usr/lib/llvm-22/bin:$HOME/.local/bin:$PATH"
-          export PKG_CONFIG_PATH="/usr/lib/llvm-22/lib/pkgconfig:/usr/lib/x86_64-linux-gnu/pkgconfig:${PKG_CONFIG_PATH:-}"
+          # Only LLVM's own .pc files: the host's zlib.pc must not leak into the Android (aarch64) link.
+          export PKG_CONFIG_PATH="/usr/lib/llvm-22/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
           (androgpu/reims/scripts/gpu-sources.sh mesa panvk && androgpu/reims/scripts/build-gpu.sh driver) \
             || (androgpu/reims/scripts/gpu-sources.sh mesa && PANVK=none androgpu/reims/scripts/build-gpu.sh driver) \
             || androgpu/reims/scripts/build-gpu.sh shim || echo "driver loader failed: the app uses the phone's driver only"
