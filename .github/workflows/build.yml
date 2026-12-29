@@ -89,7 +89,7 @@ jobs:
           path: |
             androgpu/reims/build/gpu/host
             androgpu/reims/build/gpu/driver
-          key: gpu-host-d6-${{ hashFiles('androgpu/reims/gpu/**', 'androgpu/reims/scripts/*', 'androgpu/reims/kernel/*') }}
+          key: gpu-host-d7-${{ hashFiles('androgpu/reims/gpu/**', 'androgpu/reims/scripts/*', 'androgpu/reims/kernel/*') }}
       - name: GPU host into the app
         run: |
           H=androgpu/reims/build/gpu/host
@@ -167,7 +167,7 @@ jobs:
           path: |
             androgpu/reims/build/gpu/host
             androgpu/reims/build/gpu/driver
-          key: gpu-host-d6-${{ hashFiles('androgpu/reims/gpu/**', 'androgpu/reims/scripts/*', 'androgpu/reims/kernel/*') }}
+          key: gpu-host-d7-${{ hashFiles('androgpu/reims/gpu/**', 'androgpu/reims/scripts/*', 'androgpu/reims/kernel/*') }}
       - name: GPU host (reims-vgpu, metal2vulkan, gpu-host)
         if: steps.gpuhost.outputs.cache-hit != 'true'
         run: |
@@ -188,12 +188,19 @@ jobs:
           (wget -qO /tmp/llvm.sh https://apt.llvm.org/llvm.sh && chmod +x /tmp/llvm.sh && sudo /tmp/llvm.sh 22 \
             && sudo apt-get install -y -q clang-22 llvm-22-dev libclc-22-dev libclang-22-dev libllvmspirvlib-22-dev llvm-spirv-22 spirv-tools pkg-config) \
             || echo "PanVK toolchain not installed"
-          # PanVK's host tools also look for SPIRV-Tools (pkg-config or cmake): its -dev package.
-          sudo apt-get install -y -q libspirv-tools-dev spirv-headers || sudo apt-get install -y -q spirv-tools || true
-          pkg-config --modversion SPIRV-Tools || find /usr -iname 'SPIRV-Tools*.pc' -o -iname 'SPIRV-Tools*Config.cmake' 2>/dev/null | head
+          # PanVK's host tools need SPIRV-Tools with its SPIRV-Tools.pc; this Ubuntu has no -dev package for it,
+          # so it is built from Khronos' sources into $HOME/spv (host only, never linked into the Android driver).
+          (set -e
+           git clone -q --depth 1 https://github.com/KhronosGroup/SPIRV-Headers /tmp/spv-headers
+           git clone -q --depth 1 https://github.com/KhronosGroup/SPIRV-Tools /tmp/spv-tools
+           cmake -S /tmp/spv-tools -B /tmp/spv-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$HOME/spv" \
+             -DSPIRV-Headers_SOURCE_DIR=/tmp/spv-headers -DSPIRV_SKIP_TESTS=ON -DSPIRV_SKIP_EXECUTABLES=ON
+           cmake --build /tmp/spv-build -j"$(nproc)" && cmake --install /tmp/spv-build) || echo "SPIRV-Tools not built"
+          SPVPC=$(find "$HOME/spv" -name SPIRV-Tools.pc -printf '%h' 2>/dev/null | head -c 300)
+          echo "SPIRV-Tools.pc in: ${SPVPC:-none}"
           export PATH="/usr/lib/llvm-22/bin:$HOME/.local/bin:$PATH"
           # Only LLVM's own .pc files: the host's zlib.pc must not leak into the Android (aarch64) link.
-          export PKG_CONFIG_PATH="/usr/lib/llvm-22/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+          export PKG_CONFIG_PATH="/usr/lib/llvm-22/lib/pkgconfig${SPVPC:+:$SPVPC}${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
           (androgpu/reims/scripts/gpu-sources.sh mesa panvk && androgpu/reims/scripts/build-gpu.sh driver) \
             || (androgpu/reims/scripts/gpu-sources.sh mesa && PANVK=none androgpu/reims/scripts/build-gpu.sh driver) \
             || androgpu/reims/scripts/build-gpu.sh shim || echo "driver loader failed: the app uses the phone's driver only"
