@@ -89,7 +89,7 @@ jobs:
           path: |
             androgpu/reims/build/gpu/host
             androgpu/reims/build/gpu/driver
-          key: gpu-host-d8-${{ hashFiles('androgpu/reims/gpu/**', 'androgpu/reims/scripts/*', 'androgpu/reims/kernel/*') }}
+          key: gpu-host-d9-${{ hashFiles('androgpu/reims/gpu/**', 'androgpu/reims/scripts/*', 'androgpu/reims/kernel/*') }}
       - name: GPU host into the app
         run: |
           H=androgpu/reims/build/gpu/host
@@ -167,7 +167,7 @@ jobs:
           path: |
             androgpu/reims/build/gpu/host
             androgpu/reims/build/gpu/driver
-          key: gpu-host-d8-${{ hashFiles('androgpu/reims/gpu/**', 'androgpu/reims/scripts/*', 'androgpu/reims/kernel/*') }}
+          key: gpu-host-d9-${{ hashFiles('androgpu/reims/gpu/**', 'androgpu/reims/scripts/*', 'androgpu/reims/kernel/*') }}
       - name: GPU host (reims-vgpu, metal2vulkan, gpu-host)
         if: steps.gpuhost.outputs.cache-hit != 'true'
         run: |
@@ -206,13 +206,12 @@ jobs:
           SPVAPC=$(find "$HOME/spv-android" -name SPIRV-Tools.pc -printf '%h' 2>/dev/null | head -c 300)
           echo "SPIRV-Tools.pc (arm64) in: ${SPVAPC:-none}"
           export PATH="/usr/lib/llvm-22/bin:$HOME/.local/bin:$PATH"
-          # Only LLVM's own .pc files: the host's zlib.pc must not leak into the Android (aarch64) link.
-          export PKG_CONFIG_PATH="/usr/lib/llvm-22/lib/pkgconfig${SPVPC:+:$SPVPC}${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
-          # PanVK's build.sh: the host stage sees the x86 SPIRV-Tools (PKG_CONFIG_PATH); the Android stage must see only the arm64 one.
+          # PanVK's build.sh: only its host stage sees the x86 SPIRV-Tools and LLVM .pc files; the Android stage sees only the arm64 one; Turnip sees neither.
           (androgpu/reims/scripts/gpu-sources.sh mesa panvk \
             && B=androgpu/reims/work/src/panvk/build.sh \
             && sed -i "s|pkg_config_libdir = \['\$PWD/\$BUILD/pkgconfig-empty'\]|pkg_config_libdir = ['\$PWD/\$BUILD/pkgconfig-empty', '${SPVAPC}']|" "$B" \
             && sed -i 's|^# --- stage 2: the driver.*|unset PKG_CONFIG_PATH\n&|' "$B" \
+            && sed -i "s|^HOSTB=build-host\$|export PKG_CONFIG_PATH=/usr/lib/llvm-22/lib/pkgconfig:${SPVPC}\n&|" "$B" \
             && grep -n "pkg_config_libdir\|unset PKG_CONFIG_PATH" "$B" \
             && androgpu/reims/scripts/build-gpu.sh driver) \
             || (androgpu/reims/scripts/gpu-sources.sh mesa && PANVK=none androgpu/reims/scripts/build-gpu.sh driver) \
